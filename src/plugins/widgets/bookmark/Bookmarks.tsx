@@ -19,6 +19,11 @@ import BookmarkUpdateDialog from "./dialogs/bookmarkUpdateDialog";
 import FaviconIcon from "./favicon";
 import { GetBookmarkItemsResponse } from "../../../background/services/bookmarks";
 
+interface BreadcrumbItem {
+  id: string;
+  title: string;
+}
+
 const Bookmarks: FC<Props> = ({ data = defaultData }) => {
   const [originalOrder, setOriginalOrder] = useState<
     GetBookmarkItemsResponse[]
@@ -31,18 +36,53 @@ const Bookmarks: FC<Props> = ({ data = defaultData }) => {
     GetBookmarkItemsResponse | undefined
   >();
 
+  const [breadcrumbs, setBreadcrumbs] = useState<BreadcrumbItem[]>([]);
+
   let perPage = data.row * data.col;
 
   useEffect(() => {
     loadItems();
   }, [data]);
 
-  async function loadItems() {
-    let id = data.selectedListId ? data.selectedListId : "0";
+  async function loadItems(folderId?: string, folderTitle?: string) {
+    let id = folderId || (data.selectedListId ? data.selectedListId : "0");
 
     let d = await getBookmarkItems(id);
+    console.log("Loaded items for folder:", { id, folderId, d });
     setBookmarkItems(d);
     setOriginalOrder(d);
+
+    // Update breadcrumbs if navigating to a folder
+    if (folderId && folderTitle) {
+      setBreadcrumbs((prev) => [...prev, { id: folderId, title: folderTitle }]);
+    }
+  }
+
+  function navigateToBreadcrumb(index: number) {
+    if (index === -1) {
+      // Navigate to root
+      const rootId = data.selectedListId ? data.selectedListId : "0";
+      loadItemsWithoutBreadcrumb(rootId);
+      setBreadcrumbs([]);
+    } else {
+      // Navigate to specific breadcrumb
+      const targetBreadcrumb = breadcrumbs[index];
+      loadItemsWithoutBreadcrumb(targetBreadcrumb.id);
+      setBreadcrumbs((prev) => prev.slice(0, index + 1));
+    }
+  }
+
+  async function loadItemsWithoutBreadcrumb(folderId: string) {
+    let d = await getBookmarkItems(folderId);
+    setBookmarkItems(d);
+    setOriginalOrder(d);
+  }
+
+  function onFolderClick(item: GetBookmarkItemsResponse) {
+    console.log("Folder clicked:", item);
+    if (item.children) {
+      loadItems(item.id, item.title);
+    }
   }
 
   const bookmarks = useMemo(() => {
@@ -70,7 +110,6 @@ const Bookmarks: FC<Props> = ({ data = defaultData }) => {
     return items;
   }, [bookmarkItems]);
 
-
   const pagination = {
     clickable: true,
     renderBullet: function (index: any, className: any) {
@@ -84,6 +123,7 @@ const Bookmarks: FC<Props> = ({ data = defaultData }) => {
   ) {
     const changes: { id: string; newIndex: number }[] = [];
 
+    console.log("Detecting order changes:", { oldList, newList });
     newList.forEach((item, index) => {
       if (item.id !== oldList[index]?.id) {
         changes.push({ id: item.id, newIndex: index });
@@ -146,13 +186,38 @@ const Bookmarks: FC<Props> = ({ data = defaultData }) => {
 
   return (
     <div className="bookmark-container">
+      {/* Breadcrumb Navigation */}
+      {breadcrumbs.length > 0 && (
+        <div className="breadcrumb-nav">
+          <span
+            className="breadcrumb-item"
+            onClick={() => navigateToBreadcrumb(-1)}
+            style={{ cursor: "pointer" }}
+          >
+            Home
+          </span>
+          {breadcrumbs.map((crumb, index) => (
+            <React.Fragment key={crumb.id}>
+              <span className="breadcrumb-separator"> › </span>
+              <span
+                className="breadcrumb-item"
+                onClick={() => navigateToBreadcrumb(index)}
+                style={{ cursor: "pointer" }}
+              >
+                {crumb.title}
+              </span>
+            </React.Fragment>
+          ))}
+        </div>
+      )}
+
       <Swiper
         pagination={pagination}
         modules={[Pagination]}
         spaceBetween={50}
         slidesPerView={1}
         onSlideChange={() => console.log("slide change")}
-        onSwiper={(swiper) => console.log(swiper)}
+        onSwiper={(swiperInstance) => ((window as any).swiper = swiperInstance)}
         allowTouchMove={false}
         simulateTouch={false}
       >
@@ -174,9 +239,10 @@ const Bookmarks: FC<Props> = ({ data = defaultData }) => {
                   return updated;
                 });
               }}
-              group={"group-" + i}
+              group={"group"}
               animation={150}
               easing="cubic-bezier(1, 0, 0, 1)"
+              
             >
               {items.map((item, i2) => (
                 <div className="grid-item" key={i2}>
@@ -200,7 +266,11 @@ const Bookmarks: FC<Props> = ({ data = defaultData }) => {
                       </div>
                     </a>
                   ) : (
-                    <div className="icon-box">
+                    <div
+                      className="icon-box folder-icon"
+                      onClick={() => onFolderClick(item)}
+                      style={{ cursor: "pointer" }}
+                    >
                       {item.children && (
                         <div className="folder">
                           {item.children.slice(0, 9).map((item2, i3) => (

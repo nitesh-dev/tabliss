@@ -141,12 +141,6 @@ const bookmarkItemTestData = [
     index: 4,
   },
   {
-    id: "22",
-    title: "CSS text-overflow property",
-    url: "https://www.w3schools.com/cssref/css3_pr_text-overflow.php",
-    index: 5,
-  },
-  {
     id: "23",
     title: "W3Schools Tryit Editor",
     url: "https://www.w3schools.com/cssref/tryit.php?filename=trycss3_text-overflow",
@@ -239,8 +233,14 @@ export async function getBookmarkItems(id: string) {
       type: "GET_BOOKMARK_ITEMS",
       id,
     },
-    bookmarkItemTestData,
+    findBookmarkById(id),
   );
+}
+
+
+
+function findBookmarkById(id: string){
+  return bookmarkItemTestData.find((item) => item.id === id)?.children || bookmarkItemTestData;
 }
 
 export async function moveChangedBookmarks(changes: BookmarkOrderChanges[]) {
