@@ -85,6 +85,18 @@ const Bookmarks: FC<Props> = ({ data = defaultData }) => {
     }
   }
 
+  // Calculate optimal grid dimensions based on number of children
+  function calculateGridDimensions(count: number): { cols: number; rows: number } {
+    if (count <= 0) return { cols: 1, rows: 1 };
+    if (count === 1) return { cols: 1, rows: 1 };
+    if (count === 2) return { cols: 2, rows: 1 };
+    if (count === 3) return { cols: 2, rows: 2 };
+    if (count === 4) return { cols: 2, rows: 2 };
+    if (count <= 6) return { cols: 3, rows: 2 };
+    // For 7-9 items, use 3x3 grid
+    return { cols: 3, rows: 3 };
+  }
+
   const bookmarks = useMemo(() => {
     let items: GetBookmarkItemsResponse[][] = [];
 
@@ -271,13 +283,23 @@ const Bookmarks: FC<Props> = ({ data = defaultData }) => {
                       onClick={() => onFolderClick(item)}
                       style={{ cursor: "pointer" }}
                     >
-                      {item.children && (
-                        <div className="folder">
-                          {item.children.slice(0, 9).map((item2, i3) => (
-                            <FaviconIcon key={i3} url={item2.url} />
-                          ))}
-                        </div>
-                      )}
+                      {item.children && (() => {
+                        const childCount = Math.min(item.children.length, 9);
+                        const { cols, rows } = calculateGridDimensions(childCount);
+                        return (
+                          <div 
+                            className="folder"
+                            style={{
+                              gridTemplateColumns: `repeat(${cols}, 1fr)`,
+                              gridTemplateRows: `repeat(${rows}, 1fr)`
+                            }}
+                          >
+                            {item.children.slice(0, childCount).map((item2, i3) => (
+                              <FaviconIcon key={i3} url={item2.url} />
+                            ))}
+                          </div>
+                        );
+                      })()}
                     </div>
                   )}
 
